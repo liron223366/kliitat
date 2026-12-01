@@ -410,7 +410,7 @@ function start(){
     if(!snap.metadata.fromCache){clearTimeout(timer); $("sync").textContent="מסונכרן";}
     render();
   }, err=>{ clearTimeout(timer); $("sync").textContent="החיבור נותק"; status("אין גישה לנתונים","bad"); }),
-  db.doc("meta/depts").onSnapshot(s=>{ const v=s.data(); depts=Array.isArray(v?.list)?v.list.filter(x=>typeof x==="string"):[]; renderDepts(); }, ()=>{}),
+  db.doc("meta/depts").onSnapshot(s=>{ if(!s.exists && !s.metadata.fromCache && !window._seeded){ window._seeded=true; db.doc("meta/depts").set({list:["אריזות וטייק אווי", "חומרי יצירה וצביעה", "כוסות ושתיה", "כלי כתיבה וסימון", "מפות וגלילים", "משחקים ופעילות", "נייר ובריסטולים", "ניירת ומחברות", "ניקיון והגיינה", "סכום ומפיות", "צלחות וקערות", "קישוט ואביזרי גן", "תיוק וארגון שולחן"]}).catch(()=>{}); } const v=s.data(); depts=Array.isArray(v?.list)?v.list.filter(x=>typeof x==="string"):[]; renderDepts(); }, ()=>{}),
   db.collection("catalog").onSnapshot(snap=>{
     catalog=new Map(); let at=0;
     snap.docs.forEach(d=>{ const v=d.data(); if(!v||!v.codes) return; at=Math.max(at,v.at||0); for(const [k,x] of Object.entries(v.codes)) catalog.set(k,{name:Array.isArray(x)?x[0]:"",price:Array.isArray(x)?x[1]:""}); });
