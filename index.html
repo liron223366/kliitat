@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>קליטת פריטים</title>
+<meta name="theme-color" content="#ffd23f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quick, calm shop tool for the counter and the stockroom
+   IDEA: a shelf price label — black ink on a yellow tag, barcode stripes
+   PICTURE: the scan card itself, with a big camera button and the label preview
+   COLOUR and TYPE: label yellow #ffd23f, ink #15171a, white; Heebo
+   LAYOUT: one column, app bar, scan card, form, list, export bar */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f2ec,#121314);--card:light-dark(#fff,#1d1f21);--ink:light-dark(#15171a,#f1efe8);
+--mute:light-dark(#6a6d72,#a2a5aa);--line:light-dark(#e3e0d7,#2d3033);--tag:#ffd23f;--tagink:#15171a;
+--ok:light-dark(#127a46,#4fd18b);--bad:light-dark(#c2261b,#ff7b70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Heebo,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+.bar{position:sticky;top:0;z-index:5;background:var(--tag);color:var(--tagink);padding:12px 16px;display:flex;align-items:center;gap:12px}
+.bar h1{font-size:20px;font-weight:800;margin:0;flex:1}
+.bar .n{font-weight:700;background:var(--tagink);color:var(--tag);border-radius:999px;padding:2px 12px;font-size:14px}
+.sync{font-size:13px;opacity:.8}
+main{max-width:640px;margin:0 auto;padding:14px 14px 110px;display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.scan{display:grid;gap:12px}
+.cam{display:flex;align-items:center;justify-content:center;gap:12px;min-height:96px;border-radius:14px;border:0;background:var(--tagink);color:var(--tag);font-size:20px;font-weight:800;cursor:pointer;position:relative;overflow:hidden}
+:root[data-theme=dark] .cam{background:var(--tag);color:var(--tagink)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .cam{background:var(--tag);color:var(--tagink)}}
+.cam svg{width:38px;height:38px}
+.cam input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.stripes{height:10px;background:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 4px,currentColor 4px 7px,transparent 7px 9px,currentColor 9px 10px,transparent 10px 14px);opacity:.25;border-radius:2px}
+.row{display:flex;gap:10px;align-items:end}
+label{display:grid;gap:4px;font-size:14px;font-weight:500;color:var(--mute)}
+input,select{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);font-size:17px}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--tag);outline-offset:1px}
+#bc{font-variant-numeric:tabular-nums;letter-spacing:.04em;direction:ltr;text-align:right}
+.status{font-size:15px;min-height:22px;font-weight:500}
+.status.ok{color:var(--ok)}.status.bad{color:var(--bad)}
+.alert{border-radius:12px;padding:12px 14px;font-weight:700;font-size:17px;line-height:1.35}
+.alert.hyp{background:var(--bad);color:#fff}
+.alert.app{background:var(--tag);color:var(--tagink)}
+.alert small{display:block;font-weight:500;font-size:14px;opacity:.9}
+.cat{display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:14px;color:var(--mute)}
+.cat label{display:inline-flex;min-height:44px;align-items:center;padding:0 14px;border:1px solid var(--line);border-radius:10px;color:var(--ink);cursor:pointer;font-weight:500}
+.cat input{display:none}
+#reader{border-radius:14px;overflow:hidden;background:#000}#reader video{width:100%!important;display:block}
+.login{max-width:420px;margin:12vh auto 0;display:grid;gap:12px}
+.login h2{margin:0;font-size:26px}
+.out{background:transparent;border:1px solid var(--tagink);color:var(--tagink);border-radius:999px;padding:2px 10px;font-size:13px;cursor:pointer;min-height:32px}
+.dsel{display:flex;gap:6px}.dsel select{flex:1}
+.plus{flex:none;width:48px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--tag);color:var(--tagink);font-size:24px;font-weight:800;cursor:pointer}
+.dl li{cursor:default;justify-content:space-between}
+.x{min-height:40px;min-width:44px;border:0;background:transparent;color:var(--bad);font-size:15px;font-weight:700;cursor:pointer}
+.addrow{display:flex;gap:8px;margin:10px 0 14px}.addrow .btn{flex:none}
+.edit{font-size:13px;color:var(--mute);border:1px solid var(--line);border-radius:8px;padding:2px 8px;white-space:nowrap}
+form{display:grid;gap:12px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px}
+.btn{min-height:50px;border-radius:12px;border:0;padding:0 18px;font-weight:700;font-size:17px;cursor:pointer}
+.pri{background:var(--tag);color:var(--tagink)}
+.ghost{background:transparent;border:1px solid var(--line)}
+.del{background:transparent;color:var(--bad);border:1px solid currentColor}
+.acts{display:flex;gap:10px;flex-wrap:wrap}.acts .pri{flex:1}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;font-weight:500;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+li:last-child{border:0}
+.it{flex:1}.it b{display:block;font-weight:500;line-height:1.3}
+.it small{color:var(--mute);font-size:13px;direction:ltr;unicode-bidi:isolate}
+.pr{font-weight:700;white-space:nowrap}.pr.none{color:var(--bad);font-weight:500;font-size:13px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--tag);flex:none;border:1px solid var(--tagink)}
+.dot.done{background:transparent;border-color:var(--line)}
+.empty{color:var(--mute);text-align:center;padding:24px 0}
+.foot{position:fixed;bottom:0;inset-inline:0;background:var(--card);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center;z-index:5}
+.foot .btn{flex:1;max-width:306px}
+.toast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+dialog{border:0;border-radius:18px;padding:20px;background:var(--card);color:var(--ink);max-width:420px;width:92vw}
+dialog::backdrop{background:#0008}
+dialog h2{margin:0 0 8px;font-size:20px}
+dialog p{margin:0 0 14px;color:var(--mute)}
+.chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:16px;margin-bottom:14px}
+.chk input{width:22px;min-height:22px}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="bar"><h1>קליטת פריטים</h1><span class="sync" id="sync">מתחבר…</span><span class="n" id="cnt">0</span><button class="out" id="logout" type="button" hidden>יציאה</button></header>
+<section class="card login" id="loginBox" hidden><h2>כניסה</h2><form id="lf"><label>מייל<input id="le" type="email" autocomplete="username" required></label><label>סיסמה<input id="lp" type="password" autocomplete="current-password" required></label><div class="status bad" id="lerr"></div><button class="btn pri" type="submit">כניסה</button></form></section>
+<main id="appMain" hidden>
+  <section class="card scan">
+    <button type="button" class="cam" id="liveBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
+      <span>סרוק ברקוד</span>
+    </button>
+    <div id="reader" hidden></div>
+    <div class="cat" id="scanBar" hidden><span>כוון את המצלמה לברקוד</span><button type="button" class="btn ghost" id="stopScan" style="min-height:44px">סגור מצלמה</button></div>
+    <div class="cat"><span id="camTxt">אין מצלמה? אפשר לצלם תמונה</span><label>צלם תמונה<input type="file" accept="image/*" capture="environment" id="photo"></label></div>
+    <div class="stripes" aria-hidden="true"></div>
+    <div class="alert" id="al" hidden role="alert"></div>
+    <div class="status" id="st">צלם את הברקוד, או הקלד אותו / סרוק עם סורק</div>
+    <div class="cat"><span id="catInfo">רשימת הקופה לא נטענה</span><label>טען רשימה מהקופה<input type="file" id="catFile" accept=".csv,text/csv,text/plain"></label></div>
+  </section>
+
+  <section class="card">
+    <form id="f" autocomplete="off">
+      <label>ברקוד<input id="bc" inputmode="numeric" enterkeyhint="next" required placeholder="7290000000000"></label>
+      <label>שם מוצר<input id="nm" required enterkeyhint="next" placeholder="למשל: כוסות קרטון 8OZ 50 יח'"></label>
+      <div class="two">
+        <label>מחיר לצרכן ₪<input id="pr" inputmode="decimal" enterkeyhint="next" placeholder="0.00"></label>
+        <label>מחלקה<span class="dsel"><select id="dp"><option value="">בחר מחלקה</option></select><button type="button" class="plus" id="dAdd" aria-label="ניהול מחלקות">+</button></span></label>
+      </div>
+      <div class="acts">
+        <button class="btn pri" type="submit" id="save">שמור פריט</button>
+        <button class="btn ghost" type="button" id="clr">נקה</button>
+        <button class="btn del" type="button" id="rm" hidden>מחק</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <input id="q" type="search" placeholder="חיפוש לפי שם או ברקוד" aria-label="חיפוש" style="margin-bottom:10px">
+    <div class="tabs" role="group" aria-label="סינון">
+      <button type="button" data-t="new" aria-pressed="true">לא יוצאו</button>
+      <button type="button" data-t="nop" aria-pressed="false">חסר מחיר</button>
+      <button type="button" data-t="all" aria-pressed="false">הכול</button>
+    </div>
+    <ul id="list"></ul>
+    <div class="empty" id="empty" hidden>אין פריטים כאן</div>
+  </section>
+</main>
+
+<footer class="foot" id="appFoot" hidden>
+  <button class="btn pri" type="button" id="exp">ייצוא לקובץ Hyp</button>
+</footer>
+
+<dialog id="dlg">
+  <h2>ייצוא לקובץ טעינת פריטים</h2>
+  <p id="dlgTxt"></p>
+  <label class="chk"><input type="checkbox" id="onlyNew" checked> רק פריטים שעוד לא יוצאו</label>
+  <label class="chk"><input type="checkbox" id="mark" checked> לסמן אותם כ"יוצאו" אחרי ההורדה</label>
+  <div class="acts"><button class="btn pri" id="go" type="button">הורד קובץ</button><button class="btn ghost" id="cancel" type="button">ביטול</button></div>
+</dialog>
+<dialog id="dlg2">
+  <h2>למחוק את הפריט?</h2>
+  <p id="dlg2Txt"></p>
+  <div class="acts"><button class="btn del" id="yes" type="button" style="flex:1">מחק</button><button class="btn ghost" id="no" type="button">ביטול</button></div>
+</dialog>
+<dialog id="dlg3">
+  <h2>מחלקות</h2>
+  <p>השמות צריכים להיות בדיוק כמו בקופה.</p>
+  <div class="addrow"><input id="dNew" placeholder="שם מחלקה חדשה" enterkeyhint="done"><button class="btn pri" id="dSave" type="button">הוסף</button></div>
+  <ul class="dl" id="dList" style="max-height:45vh;overflow:auto"></ul>
+  <div class="acts" style="margin-top:12px"><button class="btn ghost" id="dClose" type="button" style="flex:1">סגור</button></div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+{
+const HDR = ["קוד פריט", "ברקוד", "שם פריט", "צבע", "מידה", "מחיר לצרכן כולל מעמ", "מחיר בחנות", "מחיר עלות אחרי הנחות לא כולל מעמ", "מחיר עלות אחרי הנחות כולל מעמ", "אפשר מחיר אפס", "כמות במלאי", "פריט ללא מעמ", "שם קטגוריה ראשית", "שם קטגוריה משנית", "פריט תוספת", "פריט אב", "פריט שקיל", "הצג בתפריט ראשי", "אל תציג בתפריט", "שם ספק", "קוד פריט ספק", "מותג", "משפחה", "עונה", "מגוון תפריט", "שם תפריט תצוגה", "שם תפריט משני תצוגה", "שם תפריט תצוגה שלישי", "קבוצה", "תת קבוצה", "הוראות הכנה", "הוראות הכנה שירות עצמי", "פתיחת חלון הוראות הכנה שירות עצמי אוטומטית", "פתיחת חלון הוראות הכנה אוטומטית", "מדפסות בונים", "תיאור פריט מורחב", "מידה מוצהרת של הפריט", "יחידת מידה מוצהרת לפריט", "יחידת מידה להצגה", "פריט נעול", "מנהל מלאי", "פריט אחוזים", "פריט אינו צובר נקודות", "דורש סיסמת מנהל", "חייב מע”מ תמיד", "שינוי שם לפריט כללי", "פריט לא יכול לקבל הנחה", "לא זמין למכירה בקופה", "חלק מאריזה", "תיאור פריט קצר", "פריט לא נשלח לאתר אינטרנט", "מחיר לאחר הנחה באתר", "מלל נוסף שיודפס ב-בון", "הודעה בעת הוספת פריט", "שובר הדפסה לפריט", "זמינות בוולט לפי מלאי", "שורה אחת בלבד לפריט בחשבון", "מחיר לפי מדרגת משקל", "מדרגות מחיר לפי משקל"];
+let depts = [], deptVer = null;
+const $ = id => document.getElementById(id);
+let db = null, dl = null, items = new Map(), catalog = new Map(), tab = "new", editing = null, timer;
+
+const toast = (t) => { const e=$("toast"); e.textContent=t; e.classList.add("on"); clearTimeout(e._t); e._t=setTimeout(()=>e.classList.remove("on"),2600); };
+const status = (t, cls="") => { const e=$("st"); e.textContent=t; e.className="status "+cls; };
+const clean = b => String(b||"").replace(/\s+/g,"").replace(/\*/g,"");
+const okId = b => /^[A-Za-z0-9_\-.~:@+]{1,60}$/.test(b) && b!=="." && b!=="..";
+
+function render(){
+  const q = $("q").value.trim().toLowerCase();
+  let arr = [...items.values()];
+  if (tab==="new") arr = arr.filter(i=>!i.exported);
+  if (tab==="nop") arr = arr.filter(i=>i.price===""||i.price==null);
+  if (q) arr = arr.filter(i=>(i.name||"").toLowerCase().includes(q)||(i.barcode||"").includes(q));
+  arr.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+  const ul=$("list"); ul.textContent="";
+  for (const i of arr.slice(0,300)){
+    const li=document.createElement("li"); li.tabIndex=0;
+    const d=document.createElement("span"); d.className="dot"+(i.exported?" done":""); d.title=i.exported?"יוצא":"לא יוצא";
+    const it=document.createElement("div"); it.className="it";
+    const b=document.createElement("b"); b.textContent=i.name||"(בלי שם)";
+    const s=document.createElement("small"); s.textContent=i.barcode+(i.dept?"  ·  ":"");
+    const dep=document.createElement("small"); dep.textContent=i.dept||""; dep.style.direction="rtl";
+    it.append(b,s,dep);
+    const p=document.createElement("span");
+    if (i.price===""||i.price==null){p.className="pr none";p.textContent="אין מחיר";} else {p.className="pr";p.textContent="₪"+Number(i.price).toFixed(2).replace(/\.00$/,"");}
+    const ed=document.createElement("span"); ed.className="edit"; ed.textContent="ערוך";
+    li.append(d,it,p,ed);
+    li.onclick=()=>load(i.barcode); li.onkeydown=e=>{if(e.key==="Enter")load(i.barcode)};
+    ul.append(li);
+  }
+  $("empty").hidden = arr.length>0;
+  $("cnt").textContent = items.size;
+  renderDepts();
+}
+
+function alertBox(kind, title, sub){
+  const a=$("al"); a.textContent=""; if(!kind){a.hidden=true;return;}
+  a.className="alert "+kind; a.append(document.createTextNode(title));
+  if(sub){const s=document.createElement("small"); s.textContent=sub; a.append(s);}
+  a.hidden=false; try{navigator.vibrate&&navigator.vibrate(kind==="hyp"?[200,100,200]:150);}catch{}
+}
+function load(bc){
+  const i=items.get(bc), h=catalog.get(bc);
+  $("bc").value=bc; $("nm").value=i?.name||""; $("pr").value=(i?.price??"")===""?"":i.price; $("dp").value=i?.dept||"";
+  editing = i?bc:null; $("bc").readOnly=!!i; $("rm").hidden=!i; $("save").textContent=i?"עדכן פריט":"שמור פריט";
+  if (h) alertBox("hyp","⚠ הפריט כבר קיים בקופה", (h.name||"")+(h.price!==""&&h.price!=null?" · ₪"+h.price:"")+" · אין צורך להוסיף אותו");
+  else if (i) alertBox("app","הפריט כבר נקלט באפליקציה", (i.name||"")+" · אפשר לעדכן אותו או למחוק");
+  else alertBox(null);
+  if (i||h) status(""); else status("ברקוד חדש. מלא שם, מחיר ומחלקה","ok");
+  $(i?"pr":"nm").focus(); window.scrollTo({top:0,behavior:"smooth"});
+}
+function reset(){ $("f").reset(); editing=null; $("bc").readOnly=false; alertBox(null); $("rm").hidden=true; $("save").textContent="שמור פריט"; status("צלם את הברקוד, או הקלד אותו / סרוק עם סורק"); }
+
+$("bc").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); const b=clean($("bc").value); if(b) load(b);} });
+$("bc").addEventListener("change",()=>{ const b=clean($("bc").value); if(b && b!==editing && items.has(b)) load(b); });
+$("clr").onclick=reset;
+
+$("f").addEventListener("submit", async e=>{
+  e.preventDefault();
+  const bc=clean($("bc").value), name=$("nm").value.trim(), dept=$("dp").value.trim();
+  let price=$("pr").value.trim().replace(",",".");
+  if(!bc||!okId(bc)){status("ברקוד לא תקין","bad");return;}
+  if(!name){status("חסר שם מוצר","bad");$("nm").focus();return;}
+  if(price!==""){ const n=Number(price); if(!isFinite(n)||n<0){status("מחיר לא תקין","bad");return;} price=Math.round(n*100)/100; }
+  if(!db){status("אין חיבור לענן, הפריט לא נשמר","bad");return;}
+  const prev=items.get(bc);
+  if(catalog.has(bc) && !prev){ alertBox("hyp","⚠ הברקוד כבר קיים בקופה","אי אפשר להוסיף אותו שוב"); return; }
+  if(prev && editing!==bc){ load(bc); alertBox("app","הברקוד הזה כבר נקלט","פתחתי את הפריט הקיים לעריכה, לא נוצר כפול"); return; }
+  const doc={barcode:bc,name,price,dept,updatedAt:Date.now(),exported:false,createdAt:prev?.createdAt||Date.now()};
+  $("save").disabled=true;
+  try{
+    const ref=db.collection("items").doc(bc);
+    if(prev){ await ref.set(doc); }
+    else { await db.runTransaction(async t=>{ const cur=await t.get(ref); if(cur.exists) throw {code:"dup"}; t.set(ref,doc); }); }
+    toast(prev?"עודכן ✓":"נשמר ✓"); reset();
+  }catch(err){ if(err?.code==="dup"){ alertBox("app","הברקוד הזה כבר נקלט","מישהו אחר הוסיף אותו הרגע"); } else status("השמירה נכשלה, נסה שוב","bad"); }
+  $("save").disabled=false;
+});
+
+$("rm").onclick=()=>{ const i=items.get(editing); if(!i)return; $("dlg2Txt").textContent=i.name+" · "+i.barcode; $("dlg2").showModal(); };
+$("no").onclick=()=>$("dlg2").close();
+$("yes").onclick=async()=>{ const bc=editing; $("dlg2").close(); try{await db.collection("items").doc(bc).delete(); toast("נמחק"); reset();}catch{status("המחיקה נכשלה","bad");} };
+
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll(".tabs button").forEach(x=>x.setAttribute("aria-pressed",x===b));render();});
+$("q").addEventListener("input",render);
+
+/* ---------- departments ---------- */
+function renderDepts(){
+  const sel=$("dp"), cur=sel.value; const all=[...depts];
+  items.forEach(i=>{ if(i.dept && !all.includes(i.dept)) all.push(i.dept); });
+  sel.textContent=""; const o0=document.createElement("option"); o0.value=""; o0.textContent="בחר מחלקה"; sel.append(o0);
+  all.forEach(x=>{const o=document.createElement("option");o.value=x;o.textContent=x+(depts.includes(x)?"":" (לא ברשימה)");sel.append(o);});
+  sel.value=cur;
+  const ul=$("dList"); ul.textContent="";
+  depts.forEach(x=>{ const li=document.createElement("li"); const t=document.createElement("span"); t.textContent=x;
+    const b=document.createElement("button"); b.className="x"; b.type="button"; b.textContent="הסר"; b.onclick=()=>saveDepts(depts.filter(y=>y!==x));
+    li.append(t,b); ul.append(li); });
+  if(!depts.length){ const li=document.createElement("li"); li.textContent="אין עדיין מחלקות"; ul.append(li); }
+}
+async function saveDepts(list){
+  if(!db){toast("אין חיבור לענן");return;}
+  try{ await db.doc("meta/depts").set({list}); }catch{ toast("השמירה נכשלה"); }
+}
+$("dAdd").onclick=()=>{ renderDepts(); $("dlg3").showModal(); };
+$("dClose").onclick=()=>$("dlg3").close();
+const addDept=()=>{ const v=$("dNew").value.trim().replace(/\s+/g," "); if(!v) return;
+  if(depts.includes(v)){toast("המחלקה כבר קיימת");return;}
+  saveDepts([...depts,v].sort((a,b)=>a.localeCompare(b,"he"))); $("dNew").value=""; $("dp").value=v; toast("נוספה ✓"); };
+$("dSave").onclick=addDept; $("dNew").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addDept();}});
+
+/* ---------- photo → barcode ---------- */
+async function shrink(file){
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 1600/Math.max(bmp.width,bmp.height));
+  const c=document.createElement("canvas"); c.width=Math.round(bmp.width*k); c.height=Math.round(bmp.height*k);
+  c.getContext("2d").drawImage(bmp,0,0,c.width,c.height); return c;
+}
+async function decode(canvas){
+  if ("BarcodeDetector" in window){
+    try{ const det=new BarcodeDetector(); const r=await det.detect(canvas); if(r.length) return r[0].rawValue; }catch{}
+  }
+  if (window.ZXing){
+    const hints=new Map(); hints.set(ZXing.DecodeHintType.TRY_HARDER,true);
+    const rd=new ZXing.BrowserMultiFormatReader(hints);
+    for (const rot of [0,90]){
+      let src=canvas;
+      if(rot){ const c2=document.createElement("canvas"); c2.width=canvas.height; c2.height=canvas.width; const g=c2.getContext("2d"); g.translate(c2.width/2,c2.height/2); g.rotate(Math.PI/2); g.drawImage(canvas,-canvas.width/2,-canvas.height/2); src=c2; }
+      try{ const r=await rd.decodeFromImageUrl(src.toDataURL("image/jpeg",.92)); if(r) return r.getText(); }catch{}
+    }
+  }
+  return null;
+}
+$("photo").addEventListener("change", async e=>{
+  const f=e.target.files?.[0]; e.target.value=""; if(!f) return;
+  $("camTxt").textContent="מזהה ברקוד…"; status("");
+  try{
+    const code=await decode(await shrink(f));
+    if(code){ load(clean(code)); toast("זוהה: "+clean(code)); }
+    else status("לא הצלחתי לזהות. צלם שוב קרוב יותר ובאור טוב, או הקלד את המספר","bad");
+  }catch{ status("לא הצלחתי לקרוא את התמונה","bad"); }
+  $("camTxt").textContent="אין מצלמה? אפשר לצלם תמונה";
+});
+
+/* ---------- live camera ---------- */
+let qr=null, lastCode="", lastAt=0;
+async function stopLive(){ try{ if(qr&&qr.isScanning) await qr.stop(); }catch{} $("reader").hidden=true; $("scanBar").hidden=true; $("liveBtn").hidden=false; }
+$("stopScan").onclick=stopLive;
+$("liveBtn").onclick=async()=>{
+  if(!window.Html5Qrcode){ status("הסורק לא נטען, נסה לרענן","bad"); return; }
+  $("liveBtn").hidden=true; $("reader").hidden=false; $("scanBar").hidden=false; alertBox(null); status("");
+  const F=Html5QrcodeSupportedFormats;
+  qr = qr || new Html5Qrcode("reader",{formatsToSupport:[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128,F.CODE_39,F.ITF],useBarCodeDetectorIfSupported:true,verbose:false});
+  try{
+    await qr.start({facingMode:"environment"},{fps:12,qrbox:(w,h)=>({width:Math.floor(w*0.85),height:Math.floor(Math.min(h,w)*0.45)})},
+      async txt=>{ const c=clean(txt); const now=Date.now(); if(c===lastCode&&now-lastAt<2500) return; lastCode=c; lastAt=now;
+        await stopLive(); load(c); toast("זוהה: "+c); }, ()=>{});
+  }catch(err){ await stopLive(); status("אין גישה למצלמה. אשר הרשאת מצלמה בדפדפן, או צלם תמונה","bad"); }
+};
+
+/* ---------- export ---------- */
+const csvCell = v => { v = v==null?"":String(v); return /[",\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
+function buildCsv(arr){
+  const ix=n=>HDR.indexOf(n);
+  const lines=[HDR.map(csvCell).join(",")];
+  for(const i of arr){ const r=new Array(HDR.length).fill("");
+    r[ix("ברקוד")]=i.barcode; r[ix("שם פריט")]=i.name; r[ix("מחיר לצרכן כולל מעמ")]=i.price??""; r[ix("שם קטגוריה ראשית")]=i.dept||"";
+    lines.push(r.map(csvCell).join(",")); }
+  return "﻿"+lines.join("\r\n")+"\r\n";
+}
+function pick(){ return [...items.values()].filter(i=>!$("onlyNew").checked||!i.exported); }
+function dlgText(){ const a=pick(), np=a.filter(i=>i.price===""||i.price==null).length;
+  $("dlgTxt").textContent = a.length+" פריטים בקובץ"+(np?" · ל־"+np+" מהם אין מחיר":""); }
+$("exp").onclick=()=>{ if(!dl){toast("הורדת קבצים לא זמינה כאן");return;} dlgText(); $("dlg").showModal(); };
+$("onlyNew").onchange=dlgText;
+$("cancel").onclick=()=>$("dlg").close();
+$("go").onclick=async()=>{
+  const arr=pick(); if(!arr.length){toast("אין פריטים לייצוא");return;}
+  const d=new Date(), stamp=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  try{
+    const url=URL.createObjectURL(new Blob([buildCsv(arr)],{type:"text/csv;charset=utf-8"}));
+    const a=document.createElement("a"); a.href=url; a.download="hyp_items_"+stamp+".csv"; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),4000);
+    $("dlg").close(); toast("הקובץ ירד ✓");
+    if($("mark").checked && db){ for(const i of arr){ if(!i.exported){ try{ await db.collection("items").doc(i.barcode).update({exported:true}); }catch{} } } }
+  }catch(err){ $("dlg").close(); if(err?.code!=="declined") toast("ההורדה לא הצליחה"); }
+};
+
+/* ---------- POS catalog (Hyp export) ---------- */
+function parseCsv(t){
+  const rows=[]; let r=[], c="", q=false;
+  for(let i=0;i<t.length;i++){ const ch=t[i];
+    if(q){ if(ch==='"'){ if(t[i+1]==='"'){c+='"';i++;} else q=false; } else c+=ch; }
+    else if(ch==='"' && c==="") q=true; else if(ch===','){r.push(c);c="";} else if(ch==='\n'){r.push(c);rows.push(r);r=[];c="";} else if(ch!=='\r') c+=ch; }
+  if(c||r.length){r.push(c);rows.push(r);} return rows;
+}
+$("catFile").addEventListener("change", async e=>{
+  const f=e.target.files?.[0]; e.target.value=""; if(!f) return;
+  const rows=parseCsv((await f.text()).replace(/^﻿/,""));
+  const h=rows[0]||[]; const bi=h.indexOf("ברקוד"), ni=h.findIndex(x=>x==="שם פריט"), pi=h.findIndex(x=>x.startsWith("מחיר צרכן")||x.startsWith("מחיר לצרכן"));
+  if(bi<0){ toast("לא מצאתי עמודת ברקוד בקובץ"); return; }
+  const codes={};
+  for(const r of rows.slice(1)){ const b=clean((r[bi]||"").replace(/^\d+-(?=\d{8,})/,"")); if(b && okId(b)) codes[b]=[ (r[ni]||"").slice(0,80), (r[pi]??"") ]; }
+  const keys=Object.keys(codes); if(!keys.length){ toast("לא נמצאו ברקודים בקובץ"); return; }
+  if(!db){ toast("אין חיבור לענן"); return; }
+  $("catInfo").textContent="שומר רשימה…";
+  try{
+    const old=await db.collection("catalog").get();
+    const parts=[]; for(let i=0;i<keys.length;i+=1500) parts.push(keys.slice(i,i+1500));
+    for(let p=0;p<parts.length;p++){ const o={}; parts[p].forEach(k=>o[k]=codes[k]); await db.collection("catalog").doc("p"+p).set({codes:o,at:Date.now()}); }
+    for(const d of old.docs){ if(+d.id.slice(1)>=parts.length) await db.collection("catalog").doc(d.id).delete(); }
+    toast("נטענו "+keys.length+" ברקודים מהקופה ✓");
+  }catch{ toast("שמירת הרשימה נכשלה"); $("catInfo").textContent="שמירת הרשימה נכשלה"; }
+});
+
+/* ---------- cloud ---------- */
+const FIREBASE_CONFIG = {apiKey:"AIzaSyA3Jdqvzry_InojiHz31eznLiju2cbsRno",authDomain:"kliitat-pritim.firebaseapp.com",projectId:"kliitat-pritim",storageBucket:"kliitat-pritim.firebasestorage.app",messagingSenderId:"420042555363",appId:"1:420042555363:web:dabd37ca3ec4d85e8caad6"};
+firebase.initializeApp(FIREBASE_CONFIG);
+const auth=firebase.auth(); dl={};
+let unsubs=[];
+$("lf").addEventListener("submit",async e=>{ e.preventDefault(); $("lerr").textContent="";
+  try{ await auth.signInWithEmailAndPassword($("le").value.trim(),$("lp").value); }
+  catch{ $("lerr").textContent="מייל או סיסמה לא נכונים"; } });
+$("logout").onclick=()=>auth.signOut();
+auth.onAuthStateChanged(u=>{
+  const inn=!!u; $("loginBox").hidden=inn; $("appMain").hidden=!inn; $("appFoot").hidden=!inn; $("logout").hidden=!inn;
+  unsubs.forEach(f=>f()); unsubs=[];
+  if(!inn){ db=null; items=new Map(); $("sync").textContent=""; return; }
+  db=firebase.firestore(); start();
+});
+function start(){
+  timer=setTimeout(()=>{$("sync").textContent="אין חיבור לענן";},10000);
+  $("sync").textContent="מתחבר…";
+  unsubs.push(
+  db.collection("items").onSnapshot({includeMetadataChanges:true},snap=>{
+    items=new Map(); snap.docs.forEach(d=>{const v=d.data(); if(v) items.set(d.id,{...v,barcode:d.id});});
+    if(!snap.metadata.fromCache){clearTimeout(timer); $("sync").textContent="מסונכרן";}
+    render();
+  }, err=>{ clearTimeout(timer); $("sync").textContent="החיבור נותק"; status("אין גישה לנתונים","bad"); }),
+  db.doc("meta/depts").onSnapshot(s=>{ const v=s.data(); depts=Array.isArray(v?.list)?v.list.filter(x=>typeof x==="string"):[]; renderDepts(); }, ()=>{}),
+  db.collection("catalog").onSnapshot(snap=>{
+    catalog=new Map(); let at=0;
+    snap.docs.forEach(d=>{ const v=d.data(); if(!v||!v.codes) return; at=Math.max(at,v.at||0); for(const [k,x] of Object.entries(v.codes)) catalog.set(k,{name:Array.isArray(x)?x[0]:"",price:Array.isArray(x)?x[1]:""}); });
+    $("catInfo").textContent = catalog.size ? catalog.size+" פריטים בקופה · עודכן "+new Date(at).toLocaleDateString("he-IL") : "רשימת הקופה לא נטענה";
+  }, ()=>{}));
+}
+render();
+}
+</script>
+</body>
+</html>
