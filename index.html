@@ -51,6 +51,22 @@ input:focus,select:focus,button:focus-visible{outline:3px solid var(--tag);outli
 .cat{display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:14px;color:var(--mute)}
 .cat label{display:inline-flex;min-height:44px;align-items:center;padding:0 14px;border:1px solid var(--line);border-radius:10px;color:var(--ink);cursor:pointer;font-weight:500}
 .cat input{display:none}
+#adm{max-width:1100px;margin:0 auto;padding:14px 14px 40px}
+.admbar{display:flex;justify-content:space-between;align-items:center;gap:10px}.admbar h2{margin:0;font-size:22px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.stat b{display:block;font-size:28px;line-height:1.1}.stat span{color:var(--mute);font-size:14px}
+.stat.warn b{color:var(--bad)}
+.admtools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}.admtools input{flex:2 1 220px}.admtools select{flex:1 1 150px;width:auto}
+.tblwrap{background:var(--card);border:1px solid var(--line);border-radius:14px}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th,.tbl td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap}
+.tbl th{position:sticky;top:0;background:var(--card);font-weight:700;font-size:13px;color:var(--mute)}
+.tbl td.bc{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+.tbl td.nm{white-space:normal;min-width:180px}
+.tbl tr{cursor:pointer}.tbl tbody tr:hover{background:var(--bg)}
+.miss{color:var(--bad);font-size:13px}
+.muted{color:var(--mute);font-size:14px}
 #reader{border-radius:14px;overflow:hidden;background:#000}#reader video{width:100%!important;display:block}
 .login{max-width:420px;margin:12vh auto 0;display:grid;gap:12px}
 .login h2{margin:0;font-size:26px}
@@ -94,7 +110,7 @@ dialog p{margin:0 0 14px;color:var(--mute)}
 </style>
 </head>
 <body>
-<header class="bar"><h1>קליטת פריטים</h1><span class="sync" id="sync">מתחבר…</span><span class="n" id="cnt">0</span><button class="out" id="logout" type="button" hidden>יציאה</button></header>
+<header class="bar"><h1>קליטת פריטים</h1><span class="sync" id="sync">מתחבר…</span><span class="n" id="cnt">0</span><button class="out" id="admBtn" type="button" hidden>ניהול</button><button class="out" id="logout" type="button" hidden>יציאה</button></header>
 <section class="card login" id="loginBox" hidden><h2>כניסה</h2><form id="lf"><label>מייל<input id="le" type="email" autocomplete="username" required></label><label>סיסמה<input id="lp" type="password" autocomplete="current-password" required></label><div class="status bad" id="lerr"></div><button class="btn pri" type="submit">כניסה</button></form></section>
 <main id="appMain" hidden>
   <section class="card scan">
@@ -139,6 +155,17 @@ dialog p{margin:0 0 14px;color:var(--mute)}
   </section>
 </main>
 
+<section id="adm" hidden>
+  <div class="admbar"><h2>אזור מנהל · הקובץ הסופי</h2><button class="btn ghost" id="admClose" type="button">חזרה</button></div>
+  <div class="stats" id="admStats"></div>
+  <div class="admtools">
+    <input id="admQ" type="search" placeholder="חיפוש בשם, ברקוד או מחלקה" aria-label="חיפוש">
+    <select id="admF" aria-label="סינון"><option value="all">כל הפריטים</option><option value="new">רק לא יוצאו</option><option value="done">רק יוצאו</option><option value="nop">חסר מחיר</option><option value="nod">חסרה מחלקה</option></select>
+    <button class="btn pri" id="admDl" type="button">הורד את הקובץ הזה</button>
+  </div>
+  <div class="scroll tblwrap"><table class="tbl"><thead><tr><th>#</th><th>ברקוד</th><th>שם פריט</th><th>מחיר לצרכן</th><th>מחלקה</th><th>סטטוס</th><th>עודכן</th></tr></thead><tbody id="admBody"></tbody></table></div>
+  <p class="muted" id="admNote"></p>
+</section>
 <footer class="foot" id="appFoot" hidden>
   <button class="btn pri" type="button" id="exp">ייצוא לקובץ Hyp</button>
 </footer>
@@ -335,6 +362,11 @@ $("liveBtn").onclick=async()=>{
 
 /* ---------- export ---------- */
 const csvCell = v => { v = v==null?"":String(v); return /[",\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
+function saveCsv(arr,prefix){
+  const d=new Date(), stamp=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  const url=URL.createObjectURL(new Blob([buildCsv(arr)],{type:"text/csv;charset=utf-8"}));
+  const a=document.createElement("a"); a.href=url; a.download=prefix+stamp+".csv"; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),4000);
+}
 function buildCsv(arr){
   const ix=n=>HDR.indexOf(n);
   const lines=[HDR.map(csvCell).join(",")];
@@ -353,12 +385,43 @@ $("go").onclick=async()=>{
   const arr=pick(); if(!arr.length){toast("אין פריטים לייצוא");return;}
   const d=new Date(), stamp=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
   try{
-    const url=URL.createObjectURL(new Blob([buildCsv(arr)],{type:"text/csv;charset=utf-8"}));
-    const a=document.createElement("a"); a.href=url; a.download="hyp_items_"+stamp+".csv"; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),4000);
+    saveCsv(arr,"hyp_items_");
     $("dlg").close(); toast("הקובץ ירד ✓");
     if($("mark").checked && db){ for(const i of arr){ if(!i.exported){ try{ await db.collection("items").doc(i.barcode).update({exported:true}); }catch{} } } }
   }catch(err){ $("dlg").close(); if(err?.code!=="declined") toast("ההורדה לא הצליחה"); }
 };
+
+/* ---------- admin ---------- */
+const ADMINS=["liron223366@gmail.com"];
+function admList(){
+  const q=$("admQ").value.trim().toLowerCase(), f=$("admF").value;
+  return [...items.values()].filter(i=>{
+    if(f==="new"&&i.exported) return false; if(f==="done"&&!i.exported) return false;
+    if(f==="nop"&&!(i.price===""||i.price==null)) return false; if(f==="nod"&&i.dept) return false;
+    return !q || (i.name||"").toLowerCase().includes(q) || (i.barcode||"").includes(q) || (i.dept||"").toLowerCase().includes(q);
+  }).sort((a,b)=>(a.dept||"ת").localeCompare(b.dept||"ת","he")||(a.name||"").localeCompare(b.name||"","he"));
+}
+function renderAdmin(){
+  if($("adm").hidden) return;
+  const all=[...items.values()];
+  const st=[["סה״כ פריטים",all.length,""],["לא יוצאו",all.filter(i=>!i.exported).length,""],["חסר מחיר",all.filter(i=>i.price===""||i.price==null).length,"warn"],["חסרה מחלקה",all.filter(i=>!i.dept).length,"warn"],["בקופה (נטען)",catalog.size,""]];
+  const sw=$("admStats"); sw.textContent="";
+  st.forEach(([l,n,c])=>{const d=document.createElement("div");d.className="stat"+(c&&n?" "+c:"");const b=document.createElement("b");b.textContent=n;const sp=document.createElement("span");sp.textContent=l;d.append(b,sp);sw.append(d);});
+  const arr=admList(), tb=$("admBody"); tb.textContent="";
+  arr.forEach((i,k)=>{ const tr=document.createElement("tr");
+    const cell=(t,cls)=>{const td=document.createElement("td");if(cls)td.className=cls;td.textContent=t;tr.append(td);return td;};
+    cell(String(k+1)); cell(i.barcode,"bc"); cell(i.name||"","nm");
+    const p=cell(i.price===""||i.price==null?"חסר":"₪"+i.price); if(i.price===""||i.price==null)p.className="miss";
+    const d=cell(i.dept||"חסר"); if(!i.dept)d.className="miss";
+    cell(i.exported?"יוצא":"חדש"); cell(i.updatedAt?new Date(i.updatedAt).toLocaleString("he-IL",{dateStyle:"short",timeStyle:"short"}):"");
+    tr.onclick=()=>{ closeAdmin(); load(i.barcode); }; tb.append(tr); });
+  $("admNote").textContent = arr.length+" שורות בתצוגה. לחיצה על שורה פותחת את הפריט לעריכה.";
+}
+function openAdmin(){ $("adm").hidden=false; $("appMain").hidden=true; $("appFoot").hidden=true; renderAdmin(); window.scrollTo(0,0); }
+function closeAdmin(){ $("adm").hidden=true; $("appMain").hidden=false; $("appFoot").hidden=false; }
+$("admBtn").onclick=openAdmin; $("admClose").onclick=closeAdmin;
+$("admQ").addEventListener("input",renderAdmin); $("admF").addEventListener("change",renderAdmin);
+$("admDl").onclick=()=>{ const arr=admList(); if(!arr.length){toast("אין פריטים");return;} saveCsv(arr,"hyp_items_full_"); toast("הקובץ ירד ✓"); };
 
 /* ---------- POS catalog (Hyp export) ---------- */
 function parseCsv(t){
@@ -397,7 +460,8 @@ $("lf").addEventListener("submit",async e=>{ e.preventDefault(); $("lerr").textC
   catch{ $("lerr").textContent="מייל או סיסמה לא נכונים"; } });
 $("logout").onclick=()=>auth.signOut();
 auth.onAuthStateChanged(u=>{
-  const inn=!!u; $("loginBox").hidden=inn; $("appMain").hidden=!inn; $("appFoot").hidden=!inn; $("logout").hidden=!inn;
+  const inn=!!u; $("loginBox").hidden=inn; $("appMain").hidden=!inn; $("appFoot").hidden=!inn; $("logout").hidden=!inn; $("adm").hidden=true;
+  $("admBtn").hidden=!(inn && ADMINS.includes((u.email||"").toLowerCase()));
   unsubs.forEach(f=>f()); unsubs=[];
   if(!inn){ db=null; items=new Map(); $("sync").textContent=""; return; }
   db=firebase.firestore(); start();
@@ -409,7 +473,7 @@ function start(){
   db.collection("items").onSnapshot({includeMetadataChanges:true},snap=>{
     items=new Map(); snap.docs.forEach(d=>{const v=d.data(); if(v) items.set(d.id,{...v,barcode:d.id});});
     if(!snap.metadata.fromCache){clearTimeout(timer); $("sync").textContent="מסונכרן";}
-    render();
+    render(); renderAdmin();
   }, err=>{ clearTimeout(timer); $("sync").textContent="החיבור נותק"; status("אין גישה לנתונים","bad"); }),
   db.doc("meta/depts").onSnapshot(s=>{ if(!s.exists && !s.metadata.fromCache && !window._seeded){ window._seeded=true; db.doc("meta/depts").set({list:["אריזות וטייק אווי", "חומרי יצירה וצביעה", "כוסות ושתיה", "כלי כתיבה וסימון", "מפות וגלילים", "משחקים ופעילות", "נייר ובריסטולים", "ניירת ומחברות", "ניקיון והגיינה", "סכום ומפיות", "צלחות וקערות", "קישוט ואביזרי גן", "תיוק וארגון שולחן"]}).catch(()=>{}); } const v=s.data(); depts=Array.isArray(v?.list)?v.list.filter(x=>typeof x==="string"):[]; renderDepts(); }, ()=>{}),
   db.collection("catalog").onSnapshot(snap=>{
