@@ -67,6 +67,11 @@ input:focus,select:focus,button:focus-visible{outline:3px solid var(--tag);outli
 .tbl tr{cursor:pointer}.tbl tbody tr:hover{background:var(--bg)}
 .miss{color:var(--bad);font-size:13px}
 .muted{color:var(--mute);font-size:14px}
+.dn{width:100%;min-height:42px;font-size:16px}
+.rowbtns{display:flex;gap:6px;justify-content:flex-end}
+.sm{min-height:40px;padding:0 12px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;border:1px solid var(--line);background:transparent}
+.sm.ok{background:var(--tag);color:var(--tagink);border-color:var(--tag)}
+.sm.bad{color:var(--bad);border-color:currentColor}
 #reader{border-radius:14px;overflow:hidden;background:#000}#reader video{width:100%!important;display:block}
 .login{max-width:420px;margin:12vh auto 0;display:grid;gap:12px}
 .login h2{margin:0;font-size:26px}
@@ -156,7 +161,17 @@ dialog p{margin:0 0 14px;color:var(--mute)}
 </main>
 
 <section id="adm" hidden>
-  <div class="admbar"><h2>אזור מנהל · הקובץ הסופי</h2><button class="btn ghost" id="admClose" type="button">חזרה</button></div>
+  <div class="admbar"><h2>אזור מנהל</h2><button class="btn ghost" id="admClose" type="button">חזרה</button></div>
+  <div class="tabs" role="group" aria-label="אזור" style="margin-top:12px;max-width:420px">
+    <button type="button" id="tItems" aria-pressed="true">פריטים</button>
+    <button type="button" id="tDepts" aria-pressed="false">מחלקות</button>
+  </div>
+  <div id="paneDepts" hidden>
+    <p class="muted">השמות צריכים להיות בדיוק כמו בקופה. שינוי שם מעדכן גם את כל הפריטים שנמצאים במחלקה.</p>
+    <div class="addrow" style="max-width:560px"><input id="adNew" placeholder="שם מחלקה חדשה" enterkeyhint="done"><button class="btn pri" id="adAdd" type="button">הוסף מחלקה</button></div>
+    <div class="tblwrap" style="max-width:720px"><table class="tbl"><thead><tr><th>שם המחלקה</th><th>פריטים</th><th></th></tr></thead><tbody id="dBody"></tbody></table></div>
+  </div>
+  <div id="paneItems">
   <div class="stats" id="admStats"></div>
   <div class="admtools">
     <input id="admQ" type="search" placeholder="חיפוש בשם, ברקוד או מחלקה" aria-label="חיפוש">
@@ -165,6 +180,7 @@ dialog p{margin:0 0 14px;color:var(--mute)}
   </div>
   <div class="scroll tblwrap"><table class="tbl"><thead><tr><th>#</th><th>ברקוד</th><th>שם פריט</th><th>מחיר לצרכן</th><th>מחלקה</th><th>סטטוס</th><th>עודכן</th></tr></thead><tbody id="admBody"></tbody></table></div>
   <p class="muted" id="admNote"></p>
+  </div>
 </section>
 <footer class="foot" id="appFoot" hidden>
   <button class="btn pri" type="button" id="exp">ייצוא לקובץ Hyp</button>
@@ -281,8 +297,14 @@ $("f").addEventListener("submit", async e=>{
 });
 
 $("rm").onclick=()=>{ const i=items.get(editing); if(!i)return; $("dlg2Txt").textContent=i.name+" · "+i.barcode; $("dlg2").showModal(); };
-$("no").onclick=()=>$("dlg2").close();
-$("yes").onclick=async()=>{ const bc=editing; $("dlg2").close(); try{await db.collection("items").doc(bc).delete(); toast("נמחק"); reset();}catch{status("המחיקה נכשלה","bad");} };
+$("no").onclick=()=>{ pendingDel=null; $("dlg2").querySelector("h2").textContent="למחוק את הפריט?"; $("dlg2").close(); };
+$("yes").onclick=async()=>{
+  if(pendingDel!==null){ const name=pendingDel; pendingDel=null; $("dlg2").close(); $("dlg2").querySelector("h2").textContent="למחוק את הפריט?";
+    try{ const aff=[...items.values()].filter(i=>i.dept===name);
+      for(let k=0;k<aff.length;k+=400){ const b=db.batch(); aff.slice(k,k+400).forEach(i=>b.update(db.collection("items").doc(i.barcode),{dept:"",updatedAt:Date.now()})); await b.commit(); }
+      await db.doc("meta/depts").set({list:depts.filter(x=>x!==name)}); toast("המחלקה נמחקה"); }catch{ toast("המחיקה נכשלה"); }
+    return; }
+  const bc=editing; $("dlg2").close(); try{await db.collection("items").doc(bc).delete(); toast("נמחק"); reset();}catch{status("המחיקה נכשלה","bad");} };
 
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll(".tabs button").forEach(x=>x.setAttribute("aria-pressed",x===b));render();});
 $("q").addEventListener("input",render);
@@ -403,6 +425,7 @@ function admList(){
 }
 function renderAdmin(){
   if($("adm").hidden) return;
+  if(admTab==="depts"){ renderDeptAdmin(); return; }
   const all=[...items.values()];
   const st=[["סה״כ פריטים",all.length,""],["לא יוצאו",all.filter(i=>!i.exported).length,""],["חסר מחיר",all.filter(i=>i.price===""||i.price==null).length,"warn"],["חסרה מחלקה",all.filter(i=>!i.dept).length,"warn"],["בקופה (נטען)",catalog.size,""]];
   const sw=$("admStats"); sw.textContent="";
@@ -419,6 +442,44 @@ function renderAdmin(){
 }
 function openAdmin(){ $("adm").hidden=false; $("appMain").hidden=true; $("appFoot").hidden=true; renderAdmin(); window.scrollTo(0,0); }
 function closeAdmin(){ $("adm").hidden=true; $("appMain").hidden=false; $("appFoot").hidden=false; }
+let admTab="items";
+function setAdmTab(t){ admTab=t; $("tItems").setAttribute("aria-pressed",t==="items"); $("tDepts").setAttribute("aria-pressed",t==="depts");
+  $("paneItems").hidden=t!=="items"; $("paneDepts").hidden=t!=="depts"; renderAdmin(); }
+$("tItems").onclick=()=>setAdmTab("items"); $("tDepts").onclick=()=>setAdmTab("depts");
+function renderDeptAdmin(){
+  const tb=$("dBody"); if(!tb) return; tb.textContent="";
+  const cnt=n=>[...items.values()].filter(i=>i.dept===n).length;
+  if(!depts.length){ const tr=document.createElement("tr"); const td=document.createElement("td"); td.colSpan=3; td.textContent="אין מחלקות עדיין"; tr.append(td); tb.append(tr); return; }
+  depts.forEach(name=>{
+    const tr=document.createElement("tr"); tr.style.cursor="default";
+    const t1=document.createElement("td"); const inp=document.createElement("input"); inp.className="dn"; inp.value=name; inp.setAttribute("aria-label","שם מחלקה"); t1.append(inp);
+    const t2=document.createElement("td"); t2.textContent=cnt(name);
+    const t3=document.createElement("td"); const box=document.createElement("div"); box.className="rowbtns";
+    const sv=document.createElement("button"); sv.type="button"; sv.className="sm ok"; sv.textContent="שמור שם"; sv.hidden=true;
+    const del=document.createElement("button"); del.type="button"; del.className="sm bad"; del.textContent="מחק";
+    inp.addEventListener("input",()=>{ sv.hidden = inp.value.trim()===name; });
+    inp.addEventListener("keydown",e=>{ if(e.key==="Enter"&&!sv.hidden) sv.click(); });
+    sv.onclick=()=>renameDept(name, inp.value.trim().replace(/\s+/g," "));
+    del.onclick=()=>{ const n=cnt(name); askDel(name,n); };
+    box.append(sv,del); t3.append(box); tr.append(t1,t2,t3); tb.append(tr);
+  });
+}
+async function renameDept(oldN,newN){
+  if(!newN){toast("השם ריק");return;} if(newN===oldN) return;
+  if(depts.includes(newN)){toast("כבר יש מחלקה בשם הזה");return;}
+  try{
+    const list=depts.map(x=>x===oldN?newN:x).sort((a,b)=>a.localeCompare(b,"he"));
+    const aff=[...items.values()].filter(i=>i.dept===oldN);
+    for(let k=0;k<aff.length;k+=400){ const b=db.batch(); aff.slice(k,k+400).forEach(i=>b.update(db.collection("items").doc(i.barcode),{dept:newN,updatedAt:Date.now(),exported:false})); await b.commit(); }
+    await db.doc("meta/depts").set({list});
+    toast("השם עודכן ✓"+(aff.length?" · "+aff.length+" פריטים עודכנו":""));
+  }catch{ toast("העדכון נכשל"); }
+}
+let pendingDel=null;
+function askDel(name,n){ pendingDel=name; $("dlg2").querySelector("h2").textContent="למחוק את המחלקה?"; $("dlg2Txt").textContent=name+(n?" · יש בה "+n+" פריטים, הם יישארו בלי מחלקה":""); $("dlg2").showModal(); }
+$("adAdd").onclick=()=>{ const v=$("adNew").value.trim().replace(/\s+/g," "); if(!v) return; if(depts.includes(v)){toast("המחלקה כבר קיימת");return;}
+  saveDepts([...depts,v].sort((a,b)=>a.localeCompare(b,"he"))); $("adNew").value=""; toast("נוספה ✓"); };
+$("adNew").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("adAdd").click();}});
 $("admBtn").onclick=openAdmin; $("admClose").onclick=closeAdmin;
 $("admQ").addEventListener("input",renderAdmin); $("admF").addEventListener("change",renderAdmin);
 $("admDl").onclick=()=>{ const arr=admList(); if(!arr.length){toast("אין פריטים");return;} saveCsv(arr,"hyp_items_full_"); toast("הקובץ ירד ✓"); };
@@ -475,7 +536,7 @@ function start(){
     if(!snap.metadata.fromCache){clearTimeout(timer); $("sync").textContent="מסונכרן";}
     render(); renderAdmin();
   }, err=>{ clearTimeout(timer); $("sync").textContent="החיבור נותק"; status("אין גישה לנתונים","bad"); }),
-  db.doc("meta/depts").onSnapshot(s=>{ if(!s.exists && !s.metadata.fromCache && !window._seeded){ window._seeded=true; db.doc("meta/depts").set({list:["אריזות וטייק אווי", "חומרי יצירה וצביעה", "כוסות ושתיה", "כלי כתיבה וסימון", "מפות וגלילים", "משחקים ופעילות", "נייר ובריסטולים", "ניירת ומחברות", "ניקיון והגיינה", "סכום ומפיות", "צלחות וקערות", "קישוט ואביזרי גן", "תיוק וארגון שולחן"]}).catch(()=>{}); } const v=s.data(); depts=Array.isArray(v?.list)?v.list.filter(x=>typeof x==="string"):[]; renderDepts(); }, ()=>{}),
+  db.doc("meta/depts").onSnapshot(s=>{ if(!s.exists && !s.metadata.fromCache && !window._seeded){ window._seeded=true; db.doc("meta/depts").set({list:["אריזות וטייק אווי", "חומרי יצירה וצביעה", "כוסות ושתיה", "כלי כתיבה וסימון", "מפות וגלילים", "משחקים ופעילות", "נייר ובריסטולים", "ניירת ומחברות", "ניקיון והגיינה", "סכום ומפיות", "צלחות וקערות", "קישוט ואביזרי גן", "תיוק וארגון שולחן"]}).catch(()=>{}); } const v=s.data(); depts=Array.isArray(v?.list)?v.list.filter(x=>typeof x==="string"):[]; renderDepts(); renderAdmin(); }, ()=>{}),
   db.collection("catalog").onSnapshot(snap=>{
     catalog=new Map(); let at=0;
     snap.docs.forEach(d=>{ const v=d.data(); if(!v||!v.codes) return; at=Math.max(at,v.at||0); for(const [k,x] of Object.entries(v.codes)) catalog.set(k,{name:Array.isArray(x)?x[0]:"",price:Array.isArray(x)?x[1]:""}); });
