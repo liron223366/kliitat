@@ -137,8 +137,8 @@ dialog p{margin:0 0 14px;color:var(--mute)}
       <label>ברקוד<input id="bc" inputmode="numeric" enterkeyhint="next" required placeholder="7290000000000"></label>
       <label>שם מוצר<input id="nm" required enterkeyhint="next" placeholder="למשל: כוסות קרטון 8OZ 50 יח'"></label>
       <div class="two">
-        <label>מחיר לצרכן ₪<input id="pr" inputmode="decimal" enterkeyhint="next" placeholder="0.00"></label>
-        <label>מחלקה<span class="dsel"><select id="dp"><option value="">בחר מחלקה</option></select><button type="button" class="plus" id="dAdd" aria-label="ניהול מחלקות">+</button></span></label>
+        <label>מחיר לצרכן ₪<input id="pr" required inputmode="decimal" enterkeyhint="next" placeholder="0.00"></label>
+        <label>מחלקה<span class="dsel"><select id="dp" required><option value="">בחר מחלקה</option></select><button type="button" class="plus" id="dAdd" aria-label="ניהול מחלקות">+</button></span></label>
       </div>
       <div class="acts">
         <button class="btn pri" type="submit" id="save">שמור פריט</button>
@@ -280,7 +280,9 @@ $("f").addEventListener("submit", async e=>{
   let price=$("pr").value.trim().replace(",",".");
   if(!bc||!okId(bc)){status("ברקוד לא תקין","bad");return;}
   if(!name){status("חסר שם מוצר","bad");$("nm").focus();return;}
-  if(price!==""){ const n=Number(price); if(!isFinite(n)||n<0){status("מחיר לא תקין","bad");return;} price=Math.round(n*100)/100; }
+  if(price===""){status("חסר מחיר לצרכן","bad");$("pr").focus();return;}
+  { const n=Number(price); if(!isFinite(n)||n<=0){status("מחיר לא תקין","bad");$("pr").focus();return;} price=Math.round(n*100)/100; }
+  if(!dept){status("חובה לבחור מחלקה","bad");$("dp").focus();return;}
   if(!db){status("אין חיבור לענן, הפריט לא נשמר","bad");return;}
   const prev=items.get(bc);
   if(catalog.has(bc) && !prev){ alertBox("hyp","⚠ הברקוד כבר קיים בקופה","אי אפשר להוסיף אותו שוב"); return; }
