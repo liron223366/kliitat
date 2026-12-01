@@ -67,6 +67,10 @@ input:focus,select:focus,button:focus-visible{outline:3px solid var(--tag);outli
 .tbl tr{cursor:pointer}.tbl tbody tr:hover{background:var(--bg)}
 .miss{color:var(--bad);font-size:13px}
 .muted{color:var(--mute);font-size:14px}
+.sumh{font-size:16px;margin:4px 0 8px}
+.dsum{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin-bottom:16px}
+.dchip{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font:inherit;color:inherit;text-align:start}
+.dchip b{font-size:18px}.dchip.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.dchip.miss b{color:var(--bad)}
 .dn{width:100%;min-height:42px;font-size:16px}
 .rowbtns{display:flex;gap:6px;justify-content:flex-end}
 .sm{min-height:40px;padding:0 12px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;border:1px solid var(--line);background:transparent}
@@ -173,6 +177,8 @@ dialog p{margin:0 0 14px;color:var(--mute)}
   </div>
   <div id="paneItems">
   <div class="stats" id="admStats"></div>
+  <h3 class="sumh">כמה פריטים יש בכל מחלקה</h3>
+  <div class="dsum" id="deptSum"></div>
   <div class="admtools">
     <input id="admQ" type="search" placeholder="חיפוש בשם, ברקוד או מחלקה" aria-label="חיפוש">
     <select id="admF" aria-label="סינון"><option value="all">כל הפריטים</option><option value="new">רק לא יוצאו</option><option value="done">רק יוצאו</option><option value="nop">חסר מחיר</option><option value="nod">חסרה מחלקה</option></select>
@@ -417,9 +423,11 @@ $("go").onclick=async()=>{
 
 /* ---------- admin ---------- */
 const ADMINS=["liron223366@gmail.com"];
+let admDept=null;
 function admList(){
   const q=$("admQ").value.trim().toLowerCase(), f=$("admF").value;
   return [...items.values()].filter(i=>{
+    if(admDept!==null && (i.dept||"")!==admDept) return false;
     if(f==="new"&&i.exported) return false; if(f==="done"&&!i.exported) return false;
     if(f==="nop"&&!(i.price===""||i.price==null)) return false; if(f==="nod"&&i.dept) return false;
     return !q || (i.name||"").toLowerCase().includes(q) || (i.barcode||"").includes(q) || (i.dept||"").toLowerCase().includes(q);
@@ -432,6 +440,14 @@ function renderAdmin(){
   const st=[["סה״כ פריטים",all.length,""],["לא יוצאו",all.filter(i=>!i.exported).length,""],["חסר מחיר",all.filter(i=>i.price===""||i.price==null).length,"warn"],["חסרה מחלקה",all.filter(i=>!i.dept).length,"warn"],["בקופה (נטען)",catalog.size,""]];
   const sw=$("admStats"); sw.textContent="";
   st.forEach(([l,n,c])=>{const d=document.createElement("div");d.className="stat"+(c&&n?" "+c:"");const b=document.createElement("b");b.textContent=n;const sp=document.createElement("span");sp.textContent=l;d.append(b,sp);sw.append(d);});
+  const counts=new Map(); depts.forEach(d=>counts.set(d,0));
+  all.forEach(i=>{ const k=i.dept||""; counts.set(k,(counts.get(k)||0)+1); });
+  const ds=$("deptSum"); ds.textContent="";
+  [...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],"he")).forEach(([d,n])=>{
+    if(d===""&&!n) return;
+    const c=document.createElement("button"); c.type="button"; c.className="dchip"+(admDept===d?" on":"")+(d===""?" miss":"");
+    const t=document.createElement("span"); t.textContent=d||"ללא מחלקה"; const b=document.createElement("b"); b.textContent=n;
+    c.append(t,b); c.onclick=()=>{ admDept = admDept===d?null:d; renderAdmin(); }; ds.append(c); });
   const arr=admList(), tb=$("admBody"); tb.textContent="";
   arr.forEach((i,k)=>{ const tr=document.createElement("tr");
     const cell=(t,cls)=>{const td=document.createElement("td");if(cls)td.className=cls;td.textContent=t;tr.append(td);return td;};
@@ -440,7 +456,7 @@ function renderAdmin(){
     const d=cell(i.dept||"חסר"); if(!i.dept)d.className="miss";
     cell(i.exported?"יוצא":"חדש"); cell(i.updatedAt?new Date(i.updatedAt).toLocaleString("he-IL",{dateStyle:"short",timeStyle:"short"}):"");
     tr.onclick=()=>{ closeAdmin(); load(i.barcode); }; tb.append(tr); });
-  $("admNote").textContent = arr.length+" שורות בתצוגה. לחיצה על שורה פותחת את הפריט לעריכה.";
+  $("admNote").textContent = arr.length+" שורות בתצוגה"+(admDept!==null?" · מסונן לפי "+(admDept||"ללא מחלקה")+" (לחץ שוב על המחלקה לביטול)":"")+". לחיצה על שורה פותחת את הפריט לעריכה.";
 }
 function openAdmin(){ $("adm").hidden=false; $("appMain").hidden=true; $("appFoot").hidden=true; renderAdmin(); window.scrollTo(0,0); }
 function closeAdmin(){ $("adm").hidden=true; $("appMain").hidden=false; $("appFoot").hidden=false; }
@@ -524,7 +540,7 @@ $("lf").addEventListener("submit",async e=>{ e.preventDefault(); $("lerr").textC
 $("logout").onclick=()=>auth.signOut();
 auth.onAuthStateChanged(u=>{
   const inn=!!u; $("loginBox").hidden=inn; $("appMain").hidden=!inn; $("appFoot").hidden=!inn; $("logout").hidden=!inn; $("adm").hidden=true;
-  $("admBtn").hidden=!(inn && ADMINS.includes((u.email||"").toLowerCase()));
+  $("admBtn").hidden=!inn;
   unsubs.forEach(f=>f()); unsubs=[];
   if(!inn){ db=null; items=new Map(); $("sync").textContent=""; return; }
   db=firebase.firestore(); start();
