@@ -210,7 +210,7 @@ dialog p{margin:0 0 14px;color:var(--mute)}
     <button type="button" id="tDepts" aria-pressed="false">מחלקות</button>
   </div>
   <div id="paneDepts" hidden>
-    <p class="muted">השמות צריכים להיות בדיוק כמו בקופה. שינוי שם מעדכן גם את כל הפריטים שנמצאים במחלקה.</p>
+    <p class="muted">השמות צריכים להיות בדיוק כמו בקופה. שינוי שם מעדכן גם את כל הפריטים שנמצאים במחלקה. מחיקת מחלקה אפשרית רק למנהל.</p>
     <div class="addrow" style="max-width:560px"><input id="adNew" placeholder="שם מחלקה חדשה" enterkeyhint="done"><button class="btn pri" id="adAdd" type="button">הוסף מחלקה</button></div>
     <div class="tblwrap" style="max-width:720px"><table class="tbl"><thead><tr><th>שם המחלקה</th><th>פריטים</th><th></th></tr></thead><tbody id="dBody"></tbody></table></div>
   </div>
@@ -369,8 +369,9 @@ function renderDepts(){
   sel.value=cur;
   const ul=$("dList"); ul.textContent="";
   depts.forEach(x=>{ const li=document.createElement("li"); const t=document.createElement("span"); t.textContent=x;
-    const b=document.createElement("button"); b.className="x"; b.type="button"; b.textContent="הסר"; b.onclick=()=>saveDepts(depts.filter(y=>y!==x));
-    li.append(t,b); ul.append(li); });
+    li.append(t);
+    if(isAdmin){ const b=document.createElement("button"); b.className="x"; b.type="button"; b.textContent="הסר"; b.onclick=()=>askDel(x,[...items.values()].filter(i=>i.dept===x).length); li.append(b); }
+    ul.append(li); });
   if(!depts.length){ const li=document.createElement("li"); li.textContent="אין עדיין מחלקות"; ul.append(li); }
 }
 async function saveDepts(list){
@@ -488,7 +489,7 @@ function renderAdmin(){
     tr.onclick=()=>{ location.hash="edit"; setTimeout(()=>load(i.barcode),50); }; tb.append(tr); });
   $("admNote").textContent = arr.length+" שורות בתצוגה"+(admDept!==null?" · מסונן לפי "+(admDept||"ללא מחלקה")+" (לחץ שוב על המחלקה לביטול)":"")+". לחיצה על שורה פותחת את הפריט לעריכה.";
 }
-let signedIn=false, pendingBc=null;
+let signedIn=false, pendingBc=null, isAdmin=false;
 function route(){
   const h=(location.hash||"#add").slice(1); const m=["add","edit","admin"].includes(h)?h:"add";
   const changed=m!==mode; mode=m;
@@ -523,7 +524,7 @@ function renderDeptAdmin(){
     inp.addEventListener("keydown",e=>{ if(e.key==="Enter"&&!sv.hidden) sv.click(); });
     sv.onclick=()=>renameDept(name, inp.value.trim().replace(/\s+/g," "));
     del.onclick=()=>{ const n=cnt(name); askDel(name,n); };
-    box.append(sv,del); t3.append(box); tr.append(t1,t2,t3); tb.append(tr);
+    box.append(sv); if(isAdmin) box.append(del); t3.append(box); tr.append(t1,t2,t3); tb.append(tr);
   });
 }
 async function renameDept(oldN,newN){
@@ -538,7 +539,7 @@ async function renameDept(oldN,newN){
   }catch{ toast("העדכון נכשל"); }
 }
 let pendingDel=null;
-function askDel(name,n){ pendingDel=name; $("dlg2").querySelector("h2").textContent="למחוק את המחלקה?"; $("dlg2Txt").textContent=name+(n?" · יש בה "+n+" פריטים, הם יישארו בלי מחלקה":""); $("dlg2").showModal(); }
+function askDel(name,n){ if(!isAdmin){ toast("רק מנהל יכול למחוק מחלקות"); return; } $("dlg3").close(); pendingDel=name; $("dlg2").querySelector("h2").textContent="למחוק את המחלקה?"; $("dlg2Txt").textContent=name+(n?" · יש בה "+n+" פריטים, הם יישארו בלי מחלקה":""); $("dlg2").showModal(); }
 $("adAdd").onclick=()=>{ const v=$("adNew").value.trim().replace(/\s+/g," "); if(!v) return; if(depts.includes(v)){toast("המחלקה כבר קיימת");return;}
   saveDepts([...depts,v].sort((a,b)=>a.localeCompare(b,"he"))); $("adNew").value=""; toast("נוספה ✓"); };
 $("adNew").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("adAdd").click();}});
@@ -584,7 +585,7 @@ $("lf").addEventListener("submit",async e=>{ e.preventDefault(); $("lerr").textC
 $("logout").onclick=()=>auth.signOut();
 auth.onAuthStateChanged(u=>{
   const inn=!!u; $("loginBox").hidden=inn; $("appMain").hidden=!inn; $("appFoot").hidden=!inn; $("logout").hidden=!inn; $("adm").hidden=true;
-  signedIn=inn; $("nav").hidden=!inn; if(inn) setTimeout(route,0);
+  signedIn=inn; isAdmin=inn && ADMINS.includes((u.email||"").toLowerCase()); $("nav").hidden=!inn; if(inn) setTimeout(route,0);
   unsubs.forEach(f=>f()); unsubs=[];
   if(!inn){ db=null; items=new Map(); $("sync").textContent=""; return; }
   db=firebase.firestore(); start();
