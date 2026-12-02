@@ -67,6 +67,13 @@ input:focus,select:focus,button:focus-visible{outline:3px solid var(--tag);outli
 .tbl tr{cursor:pointer}.tbl tbody tr:hover{background:var(--bg)}
 .miss{color:var(--bad);font-size:13px}
 .muted{color:var(--mute);font-size:14px}
+.nav{position:sticky;top:52px;z-index:4;display:flex;gap:6px;padding:8px max(14px,calc((100vw - 640px)/2));background:var(--bg);border-bottom:1px solid var(--line)}
+.nav a{flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:10px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:700;font-size:15px;text-align:center;padding:0 6px}
+.nav a.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.mode h2{margin:0;font-size:22px}.mode p{margin:2px 0 0;color:var(--mute);font-size:14px}
+.mode.ed h2::before{content:"✎ ";}
+.lh{margin:0 0 8px;font-size:16px}
+li.ro{cursor:default}
 .sumh{font-size:16px;margin:4px 0 8px}
 .dsum{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin-bottom:16px}
 .dchip{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font:inherit;color:inherit;text-align:start}
@@ -119,9 +126,15 @@ dialog p{margin:0 0 14px;color:var(--mute)}
 </style>
 </head>
 <body>
-<header class="bar"><h1>קליטת פריטים</h1><span class="sync" id="sync">מתחבר…</span><span class="n" id="cnt">0</span><button class="out" id="admBtn" type="button" hidden>ניהול</button><button class="out" id="logout" type="button" hidden>יציאה</button></header>
+<header class="bar"><h1>קליטת פריטים</h1><span class="sync" id="sync">מתחבר…</span><span class="n" id="cnt">0</span><button class="out" id="logout" type="button" hidden>יציאה</button></header>
 <section class="card login" id="loginBox" hidden><h2>כניסה</h2><form id="lf"><label>מייל<input id="le" type="email" autocomplete="username" required></label><label>סיסמה<input id="lp" type="password" autocomplete="current-password" required></label><div class="status bad" id="lerr"></div><button class="btn pri" type="submit">כניסה</button></form></section>
+<nav class="nav" id="nav" hidden>
+  <a href="#add" id="nAdd">הוספת מוצר</a>
+  <a href="#edit" id="nEdit">עריכת פריטים</a>
+  <a href="#admin" id="nAdm">הקובץ ומחלקות</a>
+</nav>
 <main id="appMain" hidden>
+  <div class="mode" id="modeBox"><h2 id="modeTitle">הוספת מוצר חדש</h2><p id="modeSub">סורקים ברקוד. אם המוצר כבר קיים בקופה או ברשימה, תופיע התרעה והוא לא ייכנס שוב.</p></div>
   <section class="card scan">
     <button type="button" class="cam" id="liveBtn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
@@ -153,19 +166,15 @@ dialog p{margin:0 0 14px;color:var(--mute)}
   </section>
 
   <section class="card">
+    <h3 class="lh" id="listTitle">נוספו לאחרונה</h3>
     <input id="q" type="search" placeholder="חיפוש לפי שם או ברקוד" aria-label="חיפוש" style="margin-bottom:10px">
-    <div class="tabs" role="group" aria-label="סינון">
-      <button type="button" data-t="new" aria-pressed="true">לא יוצאו</button>
-      <button type="button" data-t="nop" aria-pressed="false">חסר מחיר</button>
-      <button type="button" data-t="all" aria-pressed="false">הכול</button>
-    </div>
     <ul id="list"></ul>
     <div class="empty" id="empty" hidden>אין פריטים כאן</div>
   </section>
 </main>
 
 <section id="adm" hidden>
-  <div class="admbar"><h2>אזור מנהל</h2><button class="btn ghost" id="admClose" type="button">חזרה</button></div>
+  <div class="admbar"><h2>הקובץ ומחלקות</h2></div>
   <div class="tabs" role="group" aria-label="אזור" style="margin-top:12px;max-width:420px">
     <button type="button" id="tItems" aria-pressed="true">פריטים</button>
     <button type="button" id="tDepts" aria-pressed="false">מחלקות</button>
@@ -181,7 +190,7 @@ dialog p{margin:0 0 14px;color:var(--mute)}
   <div class="dsum" id="deptSum"></div>
   <div class="admtools">
     <input id="admQ" type="search" placeholder="חיפוש בשם, ברקוד או מחלקה" aria-label="חיפוש">
-    <select id="admF" aria-label="סינון"><option value="all">כל הפריטים</option><option value="new">רק לא יוצאו</option><option value="done">רק יוצאו</option><option value="nop">חסר מחיר</option><option value="nod">חסרה מחלקה</option></select>
+    <select id="admF" aria-label="סינון"><option value="all">כל הפריטים</option><option value="new">רק מוצרים חדשים</option><option value="done">רק מהקופה</option><option value="nop">חסר מחיר</option><option value="nod">חסרה מחלקה</option></select>
     <button class="btn pri" id="admDl" type="button">הורד את הקובץ הזה</button>
   </div>
   <div class="scroll tblwrap"><table class="tbl"><thead><tr><th>#</th><th>ברקוד</th><th>שם פריט</th><th>מחיר לצרכן</th><th>מחלקה</th><th>סטטוס</th><th>עודכן</th></tr></thead><tbody id="admBody"></tbody></table></div>
@@ -189,16 +198,10 @@ dialog p{margin:0 0 14px;color:var(--mute)}
   </div>
 </section>
 <footer class="foot" id="appFoot" hidden>
-  <button class="btn pri" type="button" id="exp">ייצוא לקובץ Hyp</button>
+  <button class="btn pri" type="button" id="exp">הורד את הקובץ המעודכן</button>
 </footer>
 
-<dialog id="dlg">
-  <h2>ייצוא לקובץ טעינת פריטים</h2>
-  <p id="dlgTxt"></p>
-  <label class="chk"><input type="checkbox" id="onlyNew" checked> רק פריטים שעוד לא יוצאו</label>
-  <label class="chk"><input type="checkbox" id="mark" checked> לסמן אותם כ"יוצאו" אחרי ההורדה</label>
-  <div class="acts"><button class="btn pri" id="go" type="button">הורד קובץ</button><button class="btn ghost" id="cancel" type="button">ביטול</button></div>
-</dialog>
+
 <dialog id="dlg2">
   <h2>למחוק את הפריט?</h2>
   <p id="dlg2Txt"></p>
@@ -223,7 +226,7 @@ dialog p{margin:0 0 14px;color:var(--mute)}
 const HDR = ["קוד פריט", "ברקוד", "שם פריט", "צבע", "מידה", "מחיר לצרכן כולל מעמ", "מחיר בחנות", "מחיר עלות אחרי הנחות לא כולל מעמ", "מחיר עלות אחרי הנחות כולל מעמ", "אפשר מחיר אפס", "כמות במלאי", "פריט ללא מעמ", "שם קטגוריה ראשית", "שם קטגוריה משנית", "פריט תוספת", "פריט אב", "פריט שקיל", "הצג בתפריט ראשי", "אל תציג בתפריט", "שם ספק", "קוד פריט ספק", "מותג", "משפחה", "עונה", "מגוון תפריט", "שם תפריט תצוגה", "שם תפריט משני תצוגה", "שם תפריט תצוגה שלישי", "קבוצה", "תת קבוצה", "הוראות הכנה", "הוראות הכנה שירות עצמי", "פתיחת חלון הוראות הכנה שירות עצמי אוטומטית", "פתיחת חלון הוראות הכנה אוטומטית", "מדפסות בונים", "תיאור פריט מורחב", "מידה מוצהרת של הפריט", "יחידת מידה מוצהרת לפריט", "יחידת מידה להצגה", "פריט נעול", "מנהל מלאי", "פריט אחוזים", "פריט אינו צובר נקודות", "דורש סיסמת מנהל", "חייב מע”מ תמיד", "שינוי שם לפריט כללי", "פריט לא יכול לקבל הנחה", "לא זמין למכירה בקופה", "חלק מאריזה", "תיאור פריט קצר", "פריט לא נשלח לאתר אינטרנט", "מחיר לאחר הנחה באתר", "מלל נוסף שיודפס ב-בון", "הודעה בעת הוספת פריט", "שובר הדפסה לפריט", "זמינות בוולט לפי מלאי", "שורה אחת בלבד לפריט בחשבון", "מחיר לפי מדרגת משקל", "מדרגות מחיר לפי משקל"];
 let depts = [], deptVer = null;
 const $ = id => document.getElementById(id);
-let db = null, dl = null, items = new Map(), catalog = new Map(), tab = "new", editing = null, timer;
+let mode="add"; let db = null, dl = null, items = new Map(), catalog = new Map(), tab = "new", editing = null, timer;
 
 const toast = (t) => { const e=$("toast"); e.textContent=t; e.classList.add("on"); clearTimeout(e._t); e._t=setTimeout(()=>e.classList.remove("on"),2600); };
 const status = (t, cls="") => { const e=$("st"); e.textContent=t; e.className="status "+cls; };
@@ -233,14 +236,13 @@ const okId = b => /^[A-Za-z0-9_\-.~:@+]{1,60}$/.test(b) && b!=="." && b!=="..";
 function render(){
   const q = $("q").value.trim().toLowerCase();
   let arr = [...items.values()];
-  if (tab==="new") arr = arr.filter(i=>!i.exported);
-  if (tab==="nop") arr = arr.filter(i=>i.price===""||i.price==null);
   if (q) arr = arr.filter(i=>(i.name||"").toLowerCase().includes(q)||(i.barcode||"").includes(q));
-  arr.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+  if (mode==="add"){ arr.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)); if(!q) arr=arr.slice(0,15); }
+  else arr.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
   const ul=$("list"); ul.textContent="";
   for (const i of arr.slice(0,300)){
     const li=document.createElement("li"); li.tabIndex=0;
-    const d=document.createElement("span"); d.className="dot"+(i.exported?" done":""); d.title=i.exported?"יוצא":"לא יוצא";
+    const d=document.createElement("span"); d.className="dot"+(i.fromPos?" done":""); d.title=i.fromPos?"מהקופה":"חדש";
     const it=document.createElement("div"); it.className="it";
     const b=document.createElement("b"); b.textContent=i.name||"(בלי שם)";
     const s=document.createElement("small"); s.textContent=i.barcode+(i.dept?"  ·  ":"");
@@ -248,9 +250,9 @@ function render(){
     it.append(b,s,dep);
     const p=document.createElement("span");
     if (i.price===""||i.price==null){p.className="pr none";p.textContent="אין מחיר";} else {p.className="pr";p.textContent="₪"+Number(i.price).toFixed(2).replace(/\.00$/,"");}
-    const ed=document.createElement("span"); ed.className="edit"; ed.textContent="ערוך";
-    li.append(d,it,p,ed);
-    li.onclick=()=>load(i.barcode); li.onkeydown=e=>{if(e.key==="Enter")load(i.barcode)};
+    li.append(d,it,p);
+    if(mode==="edit"){ const ed=document.createElement("span"); ed.className="edit"; ed.textContent="ערוך"; li.append(ed);
+      li.onclick=()=>load(i.barcode); li.onkeydown=e=>{if(e.key==="Enter")load(i.barcode)}; } else li.className="ro";
     ul.append(li);
   }
   $("empty").hidden = arr.length>0;
@@ -264,20 +266,31 @@ function alertBox(kind, title, sub){
   if(sub){const s=document.createElement("small"); s.textContent=sub; a.append(s);}
   a.hidden=false; try{navigator.vibrate&&navigator.vibrate(kind==="hyp"?[200,100,200]:150);}catch{}
 }
+const exists = bc => items.get(bc) || catalog.get(bc) || null;
+const fmtP = p => (p===""||p==null)?"":" · ₪"+p;
 function load(bc){
   const i=items.get(bc), h=catalog.get(bc);
-  $("bc").value=bc; $("nm").value=i?.name||""; $("pr").value=(i?.price??"")===""?"":i.price; $("dp").value=i?.dept||"";
-  editing = i?bc:null; $("bc").readOnly=!!i; $("rm").hidden=!i; $("save").textContent=i?"עדכן פריט":"שמור פריט";
-  if (h) alertBox("hyp","⚠ הפריט כבר קיים בקופה", (h.name||"")+(h.price!==""&&h.price!=null?" · ₪"+h.price:"")+" · אין צורך להוסיף אותו");
-  else if (i) alertBox("app","הפריט כבר נקלט באפליקציה", (i.name||"")+" · אפשר לעדכן אותו או למחוק");
-  else alertBox(null);
-  if (i||h) status(""); else status("ברקוד חדש. מלא שם, מחיר ומחלקה","ok");
-  $(i?"pr":"nm").focus(); window.scrollTo({top:0,behavior:"smooth"});
+  if(mode==="add"){
+    if(i||h){ const x=i||h; $("f").reset(); editing=null; $("bc").readOnly=false; $("bc").value="";
+      alertBox("hyp","⚠ המוצר כבר קיים בקופה", bc+" · "+(x.name||"")+fmtP(x.price)+(x.dept?" · "+x.dept:"")+" · לא נוסף שוב. לתיקון: עריכת פריטים");
+      status(""); $("bc").focus(); return; }
+    alertBox(null); $("bc").value=bc; $("nm").value=""; $("pr").value=""; $("dp").value=""; editing=null; $("bc").readOnly=false;
+    status("ברקוד חדש. מלא שם, מחיר ומחלקה","ok"); $("nm").focus(); return;
+  }
+  // edit mode
+  if(!i && !h){ $("f").reset(); editing=null; $("bc").value=bc; $("rm").hidden=true;
+    alertBox("app","המוצר לא קיים ברשימה", bc+" · כדי להוסיף אותו עבור ל\"הוספת מוצר\""); status(""); return; }
+  const x=i||h;
+  $("bc").value=bc; $("nm").value=x.name||""; $("pr").value=(x.price??"")===""?"":x.price; $("dp").value=x.dept||(i?.dept)||"";
+  editing=bc; $("bc").readOnly=true; $("rm").hidden=!i; $("save").textContent="שמור שינויים";
+  alertBox(null); status("עורך: "+(x.name||bc),"ok"); $("nm").focus(); window.scrollTo({top:0,behavior:"smooth"});
 }
-function reset(){ $("f").reset(); editing=null; $("bc").readOnly=false; alertBox(null); $("rm").hidden=true; $("save").textContent="שמור פריט"; status("צלם את הברקוד, או הקלד אותו / סרוק עם סורק"); }
+function reset(){ $("f").reset(); editing=null; $("bc").readOnly=false; alertBox(null); $("rm").hidden=true;
+  $("save").textContent = mode==="edit"?"שמור שינויים":"הוסף מוצר";
+  status(mode==="edit"?"סרוק או הקלד ברקוד של מוצר קיים, או בחר מהרשימה":"סרוק את הברקוד, או הקלד אותו / סרוק עם סורק"); }
 
 $("bc").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); const b=clean($("bc").value); if(b) load(b);} });
-$("bc").addEventListener("change",()=>{ const b=clean($("bc").value); if(b && b!==editing && items.has(b)) load(b); });
+$("bc").addEventListener("change",()=>{ const b=clean($("bc").value); if(b && b!==editing && (mode==="edit" || exists(b))) load(b); });
 $("clr").onclick=reset;
 
 $("f").addEventListener("submit", async e=>{
@@ -291,16 +304,18 @@ $("f").addEventListener("submit", async e=>{
   if(!dept){status("חובה לבחור מחלקה","bad");$("dp").focus();return;}
   if(!db){status("אין חיבור לענן, הפריט לא נשמר","bad");return;}
   const prev=items.get(bc);
-  if(catalog.has(bc) && !prev){ alertBox("hyp","⚠ הברקוד כבר קיים בקופה","אי אפשר להוסיף אותו שוב"); return; }
-  if(prev && editing!==bc){ load(bc); alertBox("app","הברקוד הזה כבר נקלט","פתחתי את הפריט הקיים לעריכה, לא נוצר כפול"); return; }
-  const doc={barcode:bc,name,price,dept,updatedAt:Date.now(),exported:false,createdAt:prev?.createdAt||Date.now()};
+  if(mode==="add" && exists(bc)){ load(bc); return; }
+  if(mode==="edit" && editing!==bc){ load(bc); return; }
+  const now=Date.now();
+  const doc={barcode:bc,name,price,dept,updatedAt:now,createdAt:prev?.createdAt||now};
+  if(prev?.fromPos||(!prev&&catalog.has(bc))) doc.fromPos=true;
   $("save").disabled=true;
   try{
     const ref=db.collection("items").doc(bc);
-    if(prev){ await ref.set(doc); }
-    else { await db.runTransaction(async t=>{ const cur=await t.get(ref); if(cur.exists) throw {code:"dup"}; t.set(ref,doc); }); }
-    toast(prev?"עודכן ✓":"נשמר ✓"); reset();
-  }catch(err){ if(err?.code==="dup"){ alertBox("app","הברקוד הזה כבר נקלט","מישהו אחר הוסיף אותו הרגע"); } else status("השמירה נכשלה, נסה שוב","bad"); }
+    if(mode==="edit"){ await ref.set(doc); toast("השינויים נשמרו ✓"); }
+    else { await db.runTransaction(async t=>{ const cur=await t.get(ref); if(cur.exists) throw {code:"dup"}; t.set(ref,doc); }); toast("המוצר נוסף ✓"); }
+    reset(); $("bc").focus();
+  }catch(err){ if(err?.code==="dup"){ load(bc); } else status("השמירה נכשלה, נסה שוב","bad"); }
   $("save").disabled=false;
 });
 
@@ -314,7 +329,6 @@ $("yes").onclick=async()=>{
     return; }
   const bc=editing; $("dlg2").close(); try{await db.collection("items").doc(bc).delete(); toast("נמחק"); reset();}catch{status("המחיקה נכשלה","bad");} };
 
-document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll(".tabs button").forEach(x=>x.setAttribute("aria-pressed",x===b));render();});
 $("q").addEventListener("input",render);
 
 /* ---------- departments ---------- */
@@ -405,21 +419,8 @@ function buildCsv(arr){
     lines.push(r.map(csvCell).join(",")); }
   return "﻿"+lines.join("\r\n")+"\r\n";
 }
-function pick(){ return [...items.values()].filter(i=>!$("onlyNew").checked||!i.exported); }
-function dlgText(){ const a=pick(), np=a.filter(i=>i.price===""||i.price==null).length;
-  $("dlgTxt").textContent = a.length+" פריטים בקובץ"+(np?" · ל־"+np+" מהם אין מחיר":""); }
-$("exp").onclick=()=>{ if(!dl){toast("הורדת קבצים לא זמינה כאן");return;} dlgText(); $("dlg").showModal(); };
-$("onlyNew").onchange=dlgText;
-$("cancel").onclick=()=>$("dlg").close();
-$("go").onclick=async()=>{
-  const arr=pick(); if(!arr.length){toast("אין פריטים לייצוא");return;}
-  const d=new Date(), stamp=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-  try{
-    saveCsv(arr,"hyp_items_");
-    $("dlg").close(); toast("הקובץ ירד ✓");
-    if($("mark").checked && db){ for(const i of arr){ if(!i.exported){ try{ await db.collection("items").doc(i.barcode).update({exported:true}); }catch{} } } }
-  }catch(err){ $("dlg").close(); if(err?.code!=="declined") toast("ההורדה לא הצליחה"); }
-};
+const sortAll=()=>[...items.values()].sort((a,b)=>(a.dept||"ת").localeCompare(b.dept||"ת","he")||(a.name||"").localeCompare(b.name||"","he"));
+$("exp").onclick=()=>{ const arr=sortAll(); if(!arr.length){toast("אין פריטים");return;} saveCsv(arr,"hyp_items_"); toast("הקובץ ירד ✓ · "+arr.length+" פריטים"); };
 
 /* ---------- admin ---------- */
 const ADMINS=["liron223366@gmail.com"];
@@ -428,7 +429,7 @@ function admList(){
   const q=$("admQ").value.trim().toLowerCase(), f=$("admF").value;
   return [...items.values()].filter(i=>{
     if(admDept!==null && (i.dept||"")!==admDept) return false;
-    if(f==="new"&&i.exported) return false; if(f==="done"&&!i.exported) return false;
+    if(f==="new"&&i.fromPos) return false; if(f==="done"&&!i.fromPos) return false;
     if(f==="nop"&&!(i.price===""||i.price==null)) return false; if(f==="nod"&&i.dept) return false;
     return !q || (i.name||"").toLowerCase().includes(q) || (i.barcode||"").includes(q) || (i.dept||"").toLowerCase().includes(q);
   }).sort((a,b)=>(a.dept||"ת").localeCompare(b.dept||"ת","he")||(a.name||"").localeCompare(b.name||"","he"));
@@ -437,7 +438,7 @@ function renderAdmin(){
   if($("adm").hidden) return;
   if(admTab==="depts"){ renderDeptAdmin(); return; }
   const all=[...items.values()];
-  const st=[["סה״כ פריטים",all.length,""],["לא יוצאו",all.filter(i=>!i.exported).length,""],["חסר מחיר",all.filter(i=>i.price===""||i.price==null).length,"warn"],["חסרה מחלקה",all.filter(i=>!i.dept).length,"warn"],["בקופה (נטען)",catalog.size,""]];
+  const st=[["סה״כ פריטים",all.length,""],["נוספו היום",all.filter(i=>!i.fromPos&&new Date(i.createdAt||0).toDateString()===new Date().toDateString()).length,""],["חסר מחיר",all.filter(i=>i.price===""||i.price==null).length,"warn"],["חסרה מחלקה",all.filter(i=>!i.dept).length,"warn"],["בקופה (נטען)",catalog.size,""]];
   const sw=$("admStats"); sw.textContent="";
   st.forEach(([l,n,c])=>{const d=document.createElement("div");d.className="stat"+(c&&n?" "+c:"");const b=document.createElement("b");b.textContent=n;const sp=document.createElement("span");sp.textContent=l;d.append(b,sp);sw.append(d);});
   const counts=new Map(); depts.forEach(d=>counts.set(d,0));
@@ -454,12 +455,25 @@ function renderAdmin(){
     cell(String(k+1)); cell(i.barcode,"bc"); cell(i.name||"","nm");
     const p=cell(i.price===""||i.price==null?"חסר":"₪"+i.price); if(i.price===""||i.price==null)p.className="miss";
     const d=cell(i.dept||"חסר"); if(!i.dept)d.className="miss";
-    cell(i.exported?"יוצא":"חדש"); cell(i.updatedAt?new Date(i.updatedAt).toLocaleString("he-IL",{dateStyle:"short",timeStyle:"short"}):"");
-    tr.onclick=()=>{ closeAdmin(); load(i.barcode); }; tb.append(tr); });
+    cell(i.fromPos?"מהקופה":"חדש"); cell(i.updatedAt?new Date(i.updatedAt).toLocaleString("he-IL",{dateStyle:"short",timeStyle:"short"}):"");
+    tr.onclick=()=>{ location.hash="edit"; setTimeout(()=>load(i.barcode),50); }; tb.append(tr); });
   $("admNote").textContent = arr.length+" שורות בתצוגה"+(admDept!==null?" · מסונן לפי "+(admDept||"ללא מחלקה")+" (לחץ שוב על המחלקה לביטול)":"")+". לחיצה על שורה פותחת את הפריט לעריכה.";
 }
-function openAdmin(){ $("adm").hidden=false; $("appMain").hidden=true; $("appFoot").hidden=true; renderAdmin(); window.scrollTo(0,0); }
-function closeAdmin(){ $("adm").hidden=true; $("appMain").hidden=false; $("appFoot").hidden=false; }
+let signedIn=false;
+function route(){
+  const h=(location.hash||"#add").slice(1); const m=["add","edit","admin"].includes(h)?h:"add";
+  const changed=m!==mode; mode=m;
+  ["nAdd","nEdit","nAdm"].forEach((id,k)=>$(id).classList.toggle("on",["add","edit","admin"][k]===m));
+  if(!signedIn) return;
+  $("adm").hidden=m!=="admin"; $("appMain").hidden=m==="admin"; $("appFoot").hidden=false;
+  $("modeBox").classList.toggle("ed",m==="edit");
+  $("modeTitle").textContent = m==="edit"?"עריכת פריטים":"הוספת מוצר חדש";
+  $("modeSub").textContent = m==="edit"?"סורקים ברקוד של מוצר קיים, או בוחרים מהרשימה, ומתקנים שם, מחיר או מחלקה.":"סורקים ברקוד. אם המוצר כבר קיים בקופה או ברשימה, תופיע התרעה והוא לא ייכנס שוב.";
+  $("listTitle").textContent = m==="edit"?"כל הפריטים · לחץ על פריט לעריכה":"נוספו לאחרונה";
+  if(changed){ reset(); $("q").value=""; }
+  render(); renderAdmin(); window.scrollTo(0,0);
+}
+window.addEventListener("hashchange",route);
 let admTab="items";
 function setAdmTab(t){ admTab=t; $("tItems").setAttribute("aria-pressed",t==="items"); $("tDepts").setAttribute("aria-pressed",t==="depts");
   $("paneItems").hidden=t!=="items"; $("paneDepts").hidden=t!=="depts"; renderAdmin(); }
@@ -488,7 +502,7 @@ async function renameDept(oldN,newN){
   try{
     const list=depts.map(x=>x===oldN?newN:x).sort((a,b)=>a.localeCompare(b,"he"));
     const aff=[...items.values()].filter(i=>i.dept===oldN);
-    for(let k=0;k<aff.length;k+=400){ const b=db.batch(); aff.slice(k,k+400).forEach(i=>b.update(db.collection("items").doc(i.barcode),{dept:newN,updatedAt:Date.now(),exported:false})); await b.commit(); }
+    for(let k=0;k<aff.length;k+=400){ const b=db.batch(); aff.slice(k,k+400).forEach(i=>b.update(db.collection("items").doc(i.barcode),{dept:newN,updatedAt:Date.now()})); await b.commit(); }
     await db.doc("meta/depts").set({list});
     toast("השם עודכן ✓"+(aff.length?" · "+aff.length+" פריטים עודכנו":""));
   }catch{ toast("העדכון נכשל"); }
@@ -498,7 +512,7 @@ function askDel(name,n){ pendingDel=name; $("dlg2").querySelector("h2").textCont
 $("adAdd").onclick=()=>{ const v=$("adNew").value.trim().replace(/\s+/g," "); if(!v) return; if(depts.includes(v)){toast("המחלקה כבר קיימת");return;}
   saveDepts([...depts,v].sort((a,b)=>a.localeCompare(b,"he"))); $("adNew").value=""; toast("נוספה ✓"); };
 $("adNew").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("adAdd").click();}});
-$("admBtn").onclick=openAdmin; $("admClose").onclick=closeAdmin;
+
 $("admQ").addEventListener("input",renderAdmin); $("admF").addEventListener("change",renderAdmin);
 $("admDl").onclick=()=>{ const arr=admList(); if(!arr.length){toast("אין פריטים");return;} saveCsv(arr,"hyp_items_full_"); toast("הקובץ ירד ✓"); };
 
@@ -540,7 +554,7 @@ $("lf").addEventListener("submit",async e=>{ e.preventDefault(); $("lerr").textC
 $("logout").onclick=()=>auth.signOut();
 auth.onAuthStateChanged(u=>{
   const inn=!!u; $("loginBox").hidden=inn; $("appMain").hidden=!inn; $("appFoot").hidden=!inn; $("logout").hidden=!inn; $("adm").hidden=true;
-  $("admBtn").hidden=!inn;
+  signedIn=inn; $("nav").hidden=!inn; if(inn) setTimeout(route,0);
   unsubs.forEach(f=>f()); unsubs=[];
   if(!inn){ db=null; items=new Map(); $("sync").textContent=""; return; }
   db=firebase.firestore(); start();
