@@ -278,8 +278,7 @@ function load(bc){
     status("ברקוד חדש. מלא שם, מחיר ומחלקה","ok"); $("nm").focus(); return;
   }
   // edit mode
-  if(!i && !h){ $("f").reset(); editing=null; $("bc").value=bc; $("rm").hidden=true;
-    alertBox("app","המוצר לא קיים ברשימה", bc+" · כדי להוסיף אותו עבור ל\"הוספת מוצר\""); status(""); return; }
+  if(!i && !h){ pendingBc=bc; location.hash="add"; return; }
   const x=i||h;
   $("bc").value=bc; $("nm").value=x.name||""; $("pr").value=(x.price??"")===""?"":x.price; $("dp").value=x.dept||(i?.dept)||"";
   editing=bc; $("bc").readOnly=true; $("rm").hidden=!i; $("save").textContent="שמור שינויים";
@@ -459,7 +458,7 @@ function renderAdmin(){
     tr.onclick=()=>{ location.hash="edit"; setTimeout(()=>load(i.barcode),50); }; tb.append(tr); });
   $("admNote").textContent = arr.length+" שורות בתצוגה"+(admDept!==null?" · מסונן לפי "+(admDept||"ללא מחלקה")+" (לחץ שוב על המחלקה לביטול)":"")+". לחיצה על שורה פותחת את הפריט לעריכה.";
 }
-let signedIn=false;
+let signedIn=false, pendingBc=null;
 function route(){
   const h=(location.hash||"#add").slice(1); const m=["add","edit","admin"].includes(h)?h:"add";
   const changed=m!==mode; mode=m;
@@ -472,6 +471,7 @@ function route(){
   $("listTitle").textContent = m==="edit"?"כל הפריטים · לחץ על פריט לעריכה":"נוספו לאחרונה";
   if(changed){ reset(); $("q").value=""; }
   render(); renderAdmin(); window.scrollTo(0,0);
+  if(pendingBc && m==="add"){ const b=pendingBc; pendingBc=null; load(b); alertBox("app","מוצר חדש · עברת להוספת מוצר","הברקוד "+b+" לא קיים, אז אפשר להוסיף אותו עכשיו"); }
 }
 window.addEventListener("hashchange",route);
 let admTab="items";
