@@ -576,8 +576,10 @@ $("catFile").addEventListener("change", async e=>{
 
 /* ---------- cloud ---------- */
 const FIREBASE_CONFIG = {apiKey:"AIzaSyA3Jdqvzry_InojiHz31eznLiju2cbsRno",authDomain:"kliitat-pritim.firebaseapp.com",projectId:"kliitat-pritim",storageBucket:"kliitat-pritim.firebasestorage.app",messagingSenderId:"420042555363",appId:"1:420042555363:web:dabd37ca3ec4d85e8caad6"};
-firebase.initializeApp(FIREBASE_CONFIG);
-const auth=firebase.auth(); dl={};
+const U=(new URLSearchParams(location.search).get("u")||"").replace(/[^0-9a-z]/gi,"").slice(0,8);
+const fbApp = U ? firebase.initializeApp(FIREBASE_CONFIG,"u"+U) : firebase.initializeApp(FIREBASE_CONFIG);
+const auth=fbApp.auth(); dl={};
+if(U){ const h=document.querySelector(".bar h1"); h.textContent+=" · משתמש "+U; }
 let unsubs=[];
 $("lf").addEventListener("submit",async e=>{ e.preventDefault(); $("lerr").textContent="";
   try{ await auth.signInWithEmailAndPassword($("le").value.trim(),$("lp").value); }
@@ -588,7 +590,7 @@ auth.onAuthStateChanged(u=>{
   signedIn=inn; isAdmin=inn && ADMINS.includes((u.email||"").toLowerCase()); $("nav").hidden=!inn; if(inn) setTimeout(route,0);
   unsubs.forEach(f=>f()); unsubs=[];
   if(!inn){ db=null; items=new Map(); $("sync").textContent=""; return; }
-  db=firebase.firestore(); start();
+  db=fbApp.firestore(); start();
 });
 function start(){
   timer=setTimeout(()=>{$("sync").textContent="אין חיבור לענן";},10000);
